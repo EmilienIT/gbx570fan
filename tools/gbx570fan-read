@@ -1,0 +1,54 @@
+#!/usr/bin/python3 -I
+# SPDX-License-Identifier: GPL-2.0-only
+"""Read the five channels through hwmon, checking permissions and ranges."""
+from pathlib import Path
+import stat
+import sys
+
+
+def read(d, file):
+    f = d / file
+    if stat.S_IMODE(f.stat().st_mode) != 0o444:
+        raise ValueError(f"{file} is not read-only")
+    return f.read_text(encoding="ascii").strip()
+
+
+def number(d, file, low, high):
+    value = int(read(d, file))
+    if not low <= value <= high:
+        raise ValueError(f"{file} outside range: {value}")
+    return value
+
+
+def snapshot(d):
+    rows = []
+    for i, label in enumerate(("CPU_FAN", "SYS_FAN1", "SYS_FAN2", "PCH_FAN", "CPU_OPT"), 1):
+        if read(d, f"fan{i}_label") != label:
+            raise ValueError(f"Unexpected channel {i}")
+        rpm = number(d, f"fan{i}_input", 0, 675000)
+        val = number(d, f"pwm{i}", 0, 255)
+        mode = number(d, f"pwm{i}_enable", 0, 2)
+        points = [number(d, f"pwm{i}_auto_point{p}_temp", -128000, 127000) for p in (1, 2, 3)]
+        if any(t % 1000 for t in points):
+            raise ValueError(f"Unexpected curve precision in channel {i}")
+        rows.append((label, rpm, val, ("full", "manual", "auto")[mode], *(t // 1000 for t in points)))
+    return rows
+
+
+def main():
+    devices = [d for d in Path("/sys/class/hwmon").glob("hwmon*")
+               if (d/"name").read_text().strip() == "gbx570fan"]
+    if len(devices) != 1:
+        sys.exit("Expected exactly one gbx570fan device")
+    rows = snapshot(devices[0])
+    print("Header         RPM   PWMreg   Reg %     Mode   Off C  Start C   Full C")
+    for row in rows:
+        print("%-10s %7d %8d %7.2f %8s %7d %8d %8d" % (*row[:3], row[2] * 100 / 255, *row[3:]))
+    print("Reg % = 100 x PWMreg / 255. In auto mode this is a curve setting.\nOff, Start and Full are curve settings in Celsius.")
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (OSError, ValueError) as error:
+        sys.exit(f"Read failed: {error}")
