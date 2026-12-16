@@ -50,3 +50,63 @@ jobs:
           test "$(modinfo -F version ./gbx570fan.ko)" = 0.3
           test "$(modinfo -F vermagic ./gbx570fan.ko | cut -d' ' -f1)" = "$release"
           python3 -I packaging/openrc/manage.py check "$release"
+
+  dkms:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - image: debian:trixie-slim
+            headers: linux-headers-amd64
+          - image: ubuntu:24.04
+            headers: linux-headers-generic
+    container: ${{ matrix.image }}
+    steps:
+      - name: Install DKMS and distribution headers
+        run: |
+          apt-get update
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+            build-essential git ca-certificates kmod dkms libelf-dev libssl-dev ${{ matrix.headers }}
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Build, install, rebuild automatically and remove without loading
+        shell: bash
+        run: |
+          set -euo pipefail
+          mapfile -t headers < <(find /lib/modules -mindepth 2 -maxdepth 2 -name build | sort -V)
+          (( ${#headers[@]} > 0 ))
+          tree="${headers[-1]}"
+          release=$(basename "$(dirname "$tree")")
+          test "$release" != "$(uname -r)"
+          dkms --version
+          echo "Target kernel $release"
+          # A headers-only container starts without the kernel's dependency index.
+          depmod -a "$release"
+          mkdir /usr/src/gbx570fan-0.3
+          install -m 0644 dkms.conf Makefile gbx570fan.c count.h firmware.h LICENSE /usr/src/gbx570fan-0.3/
+          trap 'find /var/lib/dkms/gbx570fan -name make.log -exec tail -60 {} + || true' ERR
+          dkms add -m gbx570fan -v 0.3
+          check_module() {
+            dkms status -m gbx570fan -v 0.3 -k "$release" | grep -w installed
+            test "$(modinfo -k "$release" -F name gbx570fan)" = gbx570fan
+            test "$(modinfo -k "$release" -F version gbx570fan)" = 0.3
+            test "$(modinfo -k "$release" -F vermagic gbx570fan | cut -d' ' -f1)" = "$release"
+            modinfo -k "$release" -p gbx570fan | grep '^allow_untested:'
+          }
+          dkms build -j 2 -m gbx570fan -v 0.3 -k "$release"
+          dkms install -m gbx570fan -v 0.3 -k "$release"
+          check_module
+          dkms remove -m gbx570fan -v 0.3 -k "$release"
+          # Re-register if removing the only target removed the source link.
+          if [ ! -e /var/lib/dkms/gbx570fan/0.3/source ]; then
+            dkms add -m gbx570fan -v 0.3
+          fi
+          depmod -a "$release"
+          dkms autoinstall -j 2 -k "$release"
+          check_module
+          dkms remove -m gbx570fan -v 0.3 --all
+          test ! -e /var/lib/dkms/gbx570fan/0.3
+          if modinfo -k "$release" gbx570fan >/dev/null 2>&1; then exit 1; fi
