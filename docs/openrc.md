@@ -2,6 +2,8 @@
 
 The optional installer manages the read-only monitor, the command-line reader, a sensors configuration, a kernel install hook and an OpenRC service in the default runlevel. It builds an external kernel module locally. It leaves the BIOS fan controller in charge.
 
+Use either this installer or [DKMS](dkms.md) to manage the module. Remove a previous DKMS installation before using the OpenRC manager.
+
 ## Before installing
 
 Use a trusted source tree and a matching kernel build tree with `Module.symvers`. The installer expects Python 3, GCC, Make, kmod, OpenRC and lm-sensors. Follow the [build instructions](../README.md) for the full test suite. Run this additional check as an ordinary user from the project root.

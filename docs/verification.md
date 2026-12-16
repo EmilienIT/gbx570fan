@@ -38,6 +38,18 @@ The reboot preceded the addition of the opt-in parameter. The final update used 
 - Compared the indexed register declarations and four read methods across all 13 tables. See [compatibility](compatibility.md).
 - Ran nine OpenRC installer tests, including failed installs, rollback, kernel selection, local file changes and the explicit opt-in requirement. Rebuilt from the installed sources against both kernel versions without switching kernels.
 
+## DKMS testing after v0.3.0
+
+The DKMS configuration was added after the release archive. It builds the same module sources. These tests checked installation and the kernel module metadata without loading the DKMS builds.
+
+| Environment | DKMS | Kernel target | Test |
+| --- | --- | --- | --- |
+| Debian 13 container | 3.2.2 | 6.12.122+deb13-amd64 | Explicit install, automatic rebuild, removal |
+| Ubuntu 24.04 container | 3.0.11 | 6.8.0-155-generic | Explicit install, automatic rebuild, removal |
+| Isolated Gentoo filesystem | 3.5.1 | 6.18.65 and 7.3.8 | Explicit install for the first kernel, automatic build for the second, removal from both |
+
+The [CI run](https://github.com/EmilienIT/gbx570fan/actions/runs/49843365867) checked name, version, kernel release, the opt-in parameter and removal. The isolated two-kernel test also compared source versions with the live OpenRC module. These checks do not cover a reboot into a DKMS-managed kernel, Secure Boot key enrollment or builds on other distributions.
+
 ## Scope
 
 Testing did not cover suspend and resume, booting a newly upgraded kernel, changing the BIOS, or loading on an experimental board. Public CI builds a real kernel module against Debian kernel headers without loading it. It runs the synthetic tests and skips the three tests requiring private firmware tables. The separate offline run supplied all fixtures. No firmware files are distributed.

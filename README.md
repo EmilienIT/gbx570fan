@@ -66,7 +66,14 @@ sudo insmod ./gbx570fan.ko allow_untested=1
 
 The parameter defaults to off and can only be set at load time. The kernel warns that the board is untested on hardware. The reader prints a warning and shows `fan1` through `fan5`. Verify the physical assignments against the firmware monitor. Use [the neutral configuration](examples/experimental.conf) to hide PWM percentages. Unknown boards, mismatched firmware and unexpected ACPI objects remain blocked even with this option.
 
-For automatic startup, installation, rollback and removal see the [Gentoo and OpenRC guide](docs/openrc.md). See the [changelog](CHANGELOG.md) for release details.
+## Installation options
+
+Choose one method to manage the kernel module.
+
+- [DKMS](docs/dkms.md) builds for new kernels on distributions with DKMS hooks. Installation, automatic rebuild and removal have been tested in Debian 13 and Ubuntu 24.04 containers.
+- [Gentoo and OpenRC](docs/openrc.md) provides the reader, automatic startup, rollback and a dedicated kernel rebuild hook.
+
+The two methods manage the same module. Keep only one active. See the [changelog](CHANGELOG.md) for release details.
 
 ## Interpreting readings
 

@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Added [DKMS support](docs/dkms.md) for the existing 0.3 module, with CI coverage of installation, automatic rebuild and removal on Debian and Ubuntu. Firmware checks and the default board selection are unchanged.
+
 ## v0.3.0 (2026-12-16)
 
 - The X570 UD now uses reviewed ACPI table layouts instead of a fixed BIOS version. Six manufacturer images passed offline checks. Only F41e has been tested on hardware.
