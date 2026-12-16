@@ -1,4 +1,4 @@
-name: Userspace tests
+name: Tests and kernel build
 
 on:
   push:
@@ -17,3 +17,36 @@ jobs:
           persist-credentials: false
       - name: Run conversion, metadata and synthetic hwmon tests
         run: make test
+      - name: Exercise the OpenRC lifecycle in a temporary directory
+        run: |
+          sh -n packaging/openrc/gbx570fan
+          sh -n packaging/openrc/89-gbx570fan.install
+          sh -n packaging/openrc/rebuild.sh
+          python3 -IB tests/test_openrc.py
+
+  kernel:
+    runs-on: ubuntu-24.04
+    container: debian:testing-slim
+    timeout-minutes: 12
+    steps:
+      - name: Install kernel headers and build tools
+        run: |
+          apt-get update
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+            build-essential git ca-certificates kmod linux-headers-amd64 libelf-dev libssl-dev python3
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Build module and check target release
+        shell: bash
+        run: |
+          set -euo pipefail
+          mapfile -t headers < <(find /lib/modules -mindepth 2 -maxdepth 2 -name build | sort -V)
+          (( ${#headers[@]} > 0 ))
+          tree="${headers[-1]}"
+          release=$(cat "$tree/include/config/kernel.release")
+          make -j2 W=1 KDIR="$tree"
+          test "$(modinfo -F name ./gbx570fan.ko)" = gbx570fan
+          test "$(modinfo -F version ./gbx570fan.ko)" = 0.3
+          test "$(modinfo -F vermagic ./gbx570fan.ko | cut -d' ' -f1)" = "$release"
+          python3 -I packaging/openrc/manage.py check "$release"

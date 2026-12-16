@@ -1,0 +1,28 @@
+#!/sbin/openrc-run
+# SPDX-License-Identifier: GPL-2.0-only
+description="GIGABYTE X570 UD read-only ACPI fan monitoring"
+
+depend() {
+    after modules
+}
+
+start() {
+    if [ -d /sys/module/it87 ]; then
+        eerror "it87 already present, skipping gbx570fan"
+        return 1
+    fi
+    if ! modinfo gbx570fan >/dev/null 2>&1; then
+        eerror "gbx570fan is unavailable for $(uname -r)"
+        return 1
+    fi
+    ebegin "Loading gbx570fan"
+    modprobe gbx570fan && test -d /sys/module/gbx570fan
+    eend $?
+}
+
+stop() {
+    [ -d /sys/module/gbx570fan ] || return 0
+    ebegin "Unloading gbx570fan"
+    rmmod gbx570fan
+    eend $?
+}

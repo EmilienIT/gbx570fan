@@ -1,0 +1,8 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-only
+# Gentoo installkernel passes the newly installed kernel release as $1.
+# A missing optional sensor must never interrupt the remaining kernel hooks.
+if [ -z "$1" ] || ! /usr/local/src/gbx570fan/rebuild.sh "$1"; then
+    echo "WARNING: gbx570fan unavailable for $1. Check kernel headers and run rebuild.sh manually." >&2
+fi
+exit 0
