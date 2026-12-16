@@ -68,7 +68,7 @@ The parameter defaults to off and can only be set at load time. The kernel warns
 
 ## Installation options
 
-Choose one method to manage the kernel module.
+Source release v0.3.1 adds DKMS packaging. The kernel module still reports version 0.3. Choose one method to manage it.
 
 - [DKMS](docs/dkms.md) builds for new kernels on distributions with DKMS hooks. Installation, automatic rebuild and removal have been tested in Debian 13 and Ubuntu 24.04 containers.
 - [Gentoo and OpenRC](docs/openrc.md) provides the reader, automatic startup, rollback and a dedicated kernel rebuild hook.

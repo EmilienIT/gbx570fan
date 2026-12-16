@@ -38,9 +38,9 @@ The reboot preceded the addition of the opt-in parameter. The final update used 
 - Compared the indexed register declarations and four read methods across all 13 tables. See [compatibility](compatibility.md).
 - Ran nine OpenRC installer tests, including failed installs, rollback, kernel selection, local file changes and the explicit opt-in requirement. Rebuilt from the installed sources against both kernel versions without switching kernels.
 
-## DKMS testing after v0.3.0
+## DKMS testing for v0.3.1
 
-The DKMS configuration was added after the release archive. It builds the same module sources. These tests checked installation and the kernel module metadata without loading the DKMS builds.
+The DKMS configuration builds the same 0.3 module sources shipped in v0.3.0. These tests checked installation and the kernel module metadata without loading the DKMS builds.
 
 | Environment | DKMS | Kernel target | Test |
 | --- | --- | --- | --- |

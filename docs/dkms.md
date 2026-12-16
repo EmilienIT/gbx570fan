@@ -6,7 +6,7 @@ Use **one installer at a time**. The [OpenRC installation](openrc.md) has its ow
 
 ## Prerequisites
 
-Use a trusted source tree that includes [`dkms.conf`](../dkms.conf). The original v0.3.0 archive predates this file. You need a configured build tree for each kernel, DKMS, a compiler toolchain, Make, kmod and lm-sensors. For Debian and Ubuntu with a distribution kernel, install the matching headers.
+Use a trusted source tree that includes [`dkms.conf`](../dkms.conf). DKMS support starts with source release v0.3.1. The DKMS package and module both report 0.3 because the driver source is unchanged. You need a configured build tree for each kernel, DKMS, a compiler toolchain, Make, kmod and lm-sensors. For Debian and Ubuntu with a distribution kernel, install the matching headers.
 
 ```sh
 sudo apt install dkms build-essential "linux-headers-$(uname -r)" kmod lm-sensors

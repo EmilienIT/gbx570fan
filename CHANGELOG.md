@@ -1,8 +1,9 @@
 # Changelog
 
-## Unreleased
+## v0.3.1 (2026-12-16)
 
 - Added [DKMS support](docs/dkms.md) for the existing 0.3 module, with CI coverage of installation, automatic rebuild and removal on Debian and Ubuntu. Firmware checks and the default board selection are unchanged.
+- Documented how to choose between DKMS and the existing OpenRC installer. Working OpenRC installations need no changes for this release.
 
 ## v0.3.0 (2026-12-16)
 
