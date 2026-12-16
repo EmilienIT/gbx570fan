@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 /*
- * Read-only monitoring for reviewed GIGABYTE X570 UD ACPI layouts.
+ * Read-only monitoring for reviewed GIGABYTE X570 ACPI layouts.
  * SIO4 reads the low and high tachometer bytes via the firmware's locked
  * IndexField. Only read methods and locked ACPI fields. No PWM writes or I/O ports.
  * Channel labels follow the community IT87 SIV 0x40050607 AMD mapping.
@@ -15,6 +15,13 @@
 #include <linux/slab.h>
 #include "firmware.h"
 #include "count.h"
+
+static bool allow_untested;
+module_param(allow_untested, bool, 0444);
+MODULE_PARM_DESC(allow_untested, "Opt in to six reviewed experimental X570 firmware images");
+
+static enum gb_model board;
+static const char * const generic_headers[] = { "fan1", "fan2", "fan3", "fan4", "fan5" };
 
 static DEFINE_MUTEX(gb_lock);
 static struct device *monitor;
@@ -48,7 +55,7 @@ static bool __init reviewed_table(void)
 		}
 		copy = kvmemdup(tbl, tbl->length, GFP_KERNEL);
 		if (copy)
-			found = gb_reviewed(copy, tbl->length);
+			found = gb_reviewed(copy, tbl->length, board);
 		acpi_put_table(tbl);
 		kvfree(copy);
 		if (!found)
@@ -103,7 +110,7 @@ static int gb_label(struct device *dev, enum hwmon_sensor_types type,
 	if (type != hwmon_fan || attr != hwmon_fan_label ||
 	    !gb_visible(NULL, type, attr, channel))
 		return -EOPNOTSUPP;
-	*str = headers[channel];
+	*str = board == GB_UD ? headers[channel] : generic_headers[channel];
 	return 0;
 }
 
@@ -235,11 +242,13 @@ static bool __init gb_object(acpi_handle root, const char *name, bool method)
 
 static int __init gb_start(void)
 {
+	const char *product = dmi_get_system_info(DMI_BOARD_NAME);
 	acpi_handle root;
 	unsigned int i;
 
+	board = gb_board(product, allow_untested);
 	if (!dmi_match(DMI_BOARD_VENDOR, "Gigabyte Technology Co., Ltd.") ||
-	    !dmi_match(DMI_BOARD_NAME, "X570 UD") || !reviewed_table()) {
+	    board == GB_UNKNOWN || !reviewed_table()) {
 		pr_err("gbx570fan: board or firmware outside the reviewed layouts\n");
 		return -ENODEV;
 	}
@@ -253,6 +262,8 @@ static int __init gb_start(void)
 		    !gb_object(root, max_field[i], false))
 			return -ENODEV;
 	}
+	if (board != GB_UD)
+		pr_warn("gbx570fan: %s is untested on hardware, verify fan numbering\n", product);
 	parent = acpi_get_acpi_dev(root);
 	if (!parent)
 		return -ENODEV;
@@ -274,6 +285,6 @@ static void __exit gb_stop(void)
 
 module_init(gb_start);
 module_exit(gb_stop);
-MODULE_DESCRIPTION("GIGABYTE X570 UD read-only ACPI fan monitoring");
+MODULE_DESCRIPTION("GIGABYTE X570 read-only ACPI fan monitoring");
 MODULE_LICENSE("GPL");
 MODULE_VERSION("0.3");

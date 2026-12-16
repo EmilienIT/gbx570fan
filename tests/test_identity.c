@@ -27,6 +27,16 @@ int main(void)
 		assert(gb_identity(copy, sizeof(copy)) == (i == valid[6]));
 	}
 	memcpy(copy, valid, sizeof(copy));
-	assert(!gb_reviewed(copy, sizeof(copy)));
+	assert(!gb_reviewed(copy, sizeof(copy), GB_UD));
+	assert(gb_board(NULL, true) == GB_UNKNOWN);
+	assert(gb_board("X570 UD", false) == GB_UD);
+	assert(gb_board("X570 UD", true) == GB_UD);
+	assert(gb_board("X570 AORUS ELITE", false) == GB_UNKNOWN);
+	assert(gb_board("X570 AORUS ELITE", true) == GB_ELITE);
+	assert(gb_board("X570 AORUS ELITE WIFI", false) == GB_UNKNOWN);
+	assert(gb_board("X570 AORUS ELITE WIFI", true) == GB_WIFI);
+	assert(gb_board("X570 GAMING X", false) == GB_UNKNOWN);
+	assert(gb_board("X570 GAMING X", true) == GB_GAMING);
+	assert(gb_board("X570 GAMING X V2", true) == GB_UNKNOWN);
 	return 0;
 }

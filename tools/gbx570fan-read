@@ -22,7 +22,10 @@ def number(d, file, low, high):
 
 def snapshot(d):
     rows = []
-    for i, label in enumerate(("CPU_FAN", "SYS_FAN1", "SYS_FAN2", "PCH_FAN", "CPU_OPT"), 1):
+    labels = ("CPU_FAN", "SYS_FAN1", "SYS_FAN2", "PCH_FAN", "CPU_OPT")
+    if read(d, "fan1_label") == "fan1":
+        labels = tuple(f"fan{i}" for i in range(1, 6))
+    for i, label in enumerate(labels, 1):
         if read(d, f"fan{i}_label") != label:
             raise ValueError(f"Unexpected channel {i}")
         rpm = number(d, f"fan{i}_input", 0, 675000)
@@ -41,6 +44,8 @@ def main():
     if len(devices) != 1:
         sys.exit("Expected exactly one gbx570fan device")
     rows = snapshot(devices[0])
+    if rows[0][0] == "fan1":
+        print("Experimental board. Verify physical header assignments.", file=sys.stderr)
     print("Header         RPM   PWMreg   Reg %     Mode   Off C  Start C   Full C")
     for row in rows:
         print("%-10s %7d %8d %7.2f %8s %7d %8d %8d" % (*row[:3], row[2] * 100 / 255, *row[3:]))

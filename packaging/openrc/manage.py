@@ -57,7 +57,7 @@ def module(ver):
     return MODULES / release(ver) / "extra" / "gbx570fan.ko"
 
 
-def package():
+def package(experimental=False):
     repo = HERE.parents[1]
     result = {SRC / n: (repo / n, 0o644) for n in SOURCES}
     result[SRC / "test_count.c"] = (repo / "tests/test_count.c", 0o644)
@@ -69,6 +69,8 @@ def package():
         LABELS: (repo / "examples/x570-ud.conf", 0o644),
         READER: (repo / "tools/gbx570fan-read", 0o755),
     })
+    if experimental:
+        result[LABELS] = (repo / "examples/experimental.conf", 0o644)
     return result
 
 
@@ -240,8 +242,18 @@ def apply(old, new, reload_service):
 
 
 def check_board():
-    require(Path("/sys/class/dmi/id/board_name").read_text().strip() == "X570 UD",
-            "Only the X570 UD is supported")
+    name = Path("/sys/class/dmi/id/board_name").read_text().strip()
+    if name == "X570 UD":
+        return False
+    require(name in {"X570 AORUS ELITE", "X570 AORUS ELITE WIFI", "X570 GAMING X"},
+            "Unrecognized board")
+    config = Path("/etc/conf.d/gbx570fan")
+    require(config.is_file() and config.read_text().strip() == "allow_untested=1",
+            "Experimental boards require explicit OpenRC opt-in. See the installation guide.")
+    require(not config.is_symlink() and config.stat().st_uid == 0 and
+            not config.stat().st_mode & 0o022, "Unsafe OpenRC configuration")
+    print("WARNING: Experimental board, check physical fan assignments", file=sys.stderr)
+    return True
 
 
 def change(action, ver):
@@ -255,8 +267,7 @@ def change(action, ver):
         new = dict(old)
         new[module(ver)] = (build(ver, {p: (p, mode) for p, (_, mode) in old.items()}), 0o644)
     else:
-        check_board()
-        assets = package()
+        assets = package(experimental=check_board())
         new = {p: (source.read_bytes(), mode) for p, (source, mode) in assets.items()}
         targets = {LIVE} | {p.parent.parent.name for p in old if p.name == "gbx570fan.ko"}
         for k in sorted(targets):

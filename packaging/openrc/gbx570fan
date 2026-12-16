@@ -16,7 +16,13 @@ start() {
         return 1
     fi
     ebegin "Loading gbx570fan"
-    modprobe gbx570fan && test -d /sys/module/gbx570fan
+    case ${allow_untested:-0} in
+        0) modprobe gbx570fan allow_untested=0 ;;
+        1) ewarn "Experimental board support enabled"
+           modprobe gbx570fan allow_untested=1 ;;
+        *) eend 1 "Invalid allow_untested value"
+           return 1 ;;
+    esac && test -d /sys/module/gbx570fan
     eend $?
 }
 

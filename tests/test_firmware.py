@@ -15,6 +15,8 @@ VERSION = b"\x08GGGA\x12"
 DATE = b"\x08GGGB\r"
 accepted = []
 rejected = []
+candidates = []
+BOARDS = ("X570 AORUS ELITE", "X570 AORUS ELITE WIFI", "X570 GAMING X")
 
 
 def checksum(raw):
@@ -41,8 +43,11 @@ def synthetic():
 
 
 class Firmware(unittest.TestCase):
-    def check(self, data, expected):
-        status = subprocess.run([CHECK], input=data, check=False).returncode
+    def check(self, data, expected, board="X570 UD", opt_in=False):
+        command = [CHECK, board]
+        if opt_in:
+            command.append("--allow-untested")
+        status = subprocess.run(command, input=data, check=False).returncode
         self.assertEqual(status, 0 if expected else 1)
 
     def test_sizes(self):
@@ -66,12 +71,32 @@ class Firmware(unittest.TestCase):
         for path in rejected:
             self.check(path.read_bytes(), False)
 
+    def test_experimental(self):
+        if not candidates:
+            self.skipTest("no experimental fixtures supplied")
+        for board, path in candidates:
+            data = Path(path).read_bytes()
+            self.assertIn(board, BOARDS)
+            for name in (*BOARDS, "X570 UD", "unknown"):
+                self.check(data, False, name)
+                self.check(data, name == board, name, True)
+            for tag, offset, byte in ((VERSION, 12, ord("7")), (IO, 6, 71),
+                                      (b"SIO4", 4, 1), (DATE, 6, ord("3"))):
+                self.check(change(data, tag, offset, byte), False, board, True)
+            moved = bytearray(data)
+            i = data.index(REGION) + len(REGION)
+            moved[i:i + 7] = b"\x00\x01\x34\x12\x0b\x00\x01"
+            self.check(checksum(moved), True, board, True)
+
     def test_reviewed(self):
         if not accepted:
             self.skipTest("no positive fixtures supplied")
         for path in accepted:
             data = path.read_bytes()
             self.check(data, True)
+            self.check(data, True, "X570 UD", True)
+            for name in BOARDS:
+                self.check(data, False, name, True)
             self.check(data[:-1], False)
             self.check(data + b"\0", False)
             broken = bytearray(data)
@@ -100,6 +125,8 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--accept", type=Path, action="append", default=[])
     parser.add_argument("--reject", type=Path, action="append", default=[])
+    parser.add_argument("--candidate", nargs=2, metavar=("BOARD", "FILE"), action="append", default=[])
     args = parser.parse_args()
+    candidates = args.candidate
     accepted, rejected = args.accept, args.reject
     unittest.main(argv=[__file__], verbosity=2)

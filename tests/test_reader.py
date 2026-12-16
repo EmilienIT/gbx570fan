@@ -35,6 +35,14 @@ class Reader(unittest.TestCase):
         self.assertEqual(rows[0], ("CPU_FAN", 1500, 70, "auto", -1, 25, 65))
         self.assertEqual(rows[4][1], 0)
 
+    def test_experimental_names(self):
+        for i in range(1, 6):
+            self.write(f"fan{i}_label", f"fan{i}")
+        self.assertEqual(reader["snapshot"](self.hw)[3][0], "fan4")
+        self.write("fan4_label", "PCH_FAN")
+        with self.assertRaises(ValueError):
+            reader["snapshot"](self.hw)
+
     def test_invalid(self):
         for name, value in (("pwm1", 256), ("pwm3_enable", 3), ("fan4_input", -1),
                             ("fan5_label", "CPU_FAN"), ("pwm1_auto_point2_temp", 25001)):

@@ -15,6 +15,70 @@
 
 #define GB_MAX_TABLE 65536U
 
+enum gb_model {
+	GB_UNKNOWN, GB_UD, GB_ELITE, GB_WIFI, GB_GAMING,
+};
+
+static enum gb_model gb_board(const char *name, bool opt_in)
+{
+	if (!name)
+		return GB_UNKNOWN;
+	if (!strcmp(name, "X570 UD"))
+		return GB_UD;
+	if (!opt_in)
+		return GB_UNKNOWN;
+	if (!strcmp(name, "X570 AORUS ELITE"))
+		return GB_ELITE;
+	if (!strcmp(name, "X570 AORUS ELITE WIFI"))
+		return GB_WIFI;
+	if (!strcmp(name, "X570 GAMING X"))
+		return GB_GAMING;
+	return GB_UNKNOWN;
+}
+
+/* Offline only. Bind each full-table digest to a single DMI product. */
+static const struct {
+	enum gb_model model;
+	unsigned char digest[32];
+} gb_experimental[] = {
+	{ GB_ELITE, { /* F40 */
+		0x0b, 0x4e, 0x7d, 0x7e, 0xb5, 0x59, 0x43, 0xf1,
+		0x52, 0x91, 0x38, 0x43, 0x11, 0x62, 0x55, 0xad,
+		0x96, 0x03, 0x84, 0xf5, 0x2f, 0xed, 0x92, 0xb5,
+		0xd8, 0xdf, 0xb4, 0x68, 0x90, 0x46, 0x55, 0xb5,
+	} },
+	{ GB_ELITE, { /* F41d */
+		0x9e, 0x5f, 0xd2, 0x3d, 0x65, 0xa0, 0xc9, 0xef,
+		0x06, 0xca, 0x61, 0xd6, 0x20, 0xcf, 0x4a, 0x93,
+		0x26, 0x21, 0xbc, 0xa1, 0x27, 0x54, 0x86, 0xd3,
+		0x9c, 0x70, 0x44, 0xf2, 0x4a, 0x3c, 0xb8, 0x7c,
+	} },
+	{ GB_WIFI, { /* F40 */
+		0xe9, 0x64, 0x38, 0x89, 0x0e, 0x56, 0x5e, 0xd8,
+		0x3f, 0xbb, 0x48, 0x67, 0x07, 0xe5, 0x4c, 0xfd,
+		0x42, 0x54, 0x22, 0x6c, 0x62, 0xb4, 0x18, 0x3f,
+		0xd4, 0x81, 0x8a, 0x4f, 0xe8, 0xcd, 0xe5, 0x4d,
+	} },
+	{ GB_WIFI, { /* F41d */
+		0x60, 0x7d, 0xb3, 0x5e, 0xd7, 0x7c, 0xe9, 0x01,
+		0x5e, 0xda, 0xf5, 0x1c, 0x0b, 0x3a, 0x7a, 0x71,
+		0x28, 0x31, 0xd0, 0xbb, 0x12, 0x99, 0x81, 0x08,
+		0xe1, 0xe4, 0xdc, 0xc7, 0x13, 0x09, 0x52, 0x8a,
+	} },
+	{ GB_GAMING, { /* F40 */
+		0xa5, 0xe2, 0x78, 0x6d, 0x74, 0xf3, 0xf2, 0x0b,
+		0xc9, 0x45, 0x11, 0xed, 0x0f, 0x2f, 0x5d, 0x98,
+		0x5b, 0x41, 0x81, 0x1a, 0x6a, 0xaa, 0xd9, 0xbe,
+		0x46, 0xa6, 0x20, 0xd4, 0x6c, 0x05, 0xf8, 0xc9,
+	} },
+	{ GB_GAMING, { /* F41d */
+		0xa6, 0xdc, 0xd0, 0x3d, 0x53, 0x51, 0x2d, 0x7f,
+		0x4b, 0x36, 0x8c, 0xd4, 0x3a, 0xa9, 0x26, 0x9c,
+		0x1a, 0xc0, 0xf8, 0x3b, 0xde, 0x40, 0x0a, 0x4c,
+		0x4a, 0x9a, 0xbf, 0x86, 0x3f, 0x79, 0x37, 0x1f,
+	} },
+};
+
 /* SHA-256 of the entire reviewed SSDT after gb_normalize(). */
 static const unsigned char gb_layouts[][32] = {
 	/* F39 and F40 */
@@ -112,7 +176,7 @@ static bool gb_identity(unsigned char *p, size_t n)
 }
 
 /* Mutate a private copy only. Never map GGGT or access its contents. */
-static bool gb_normalize(unsigned char *b, size_t n)
+static bool gb_normalize(unsigned char *b, size_t n, enum gb_model model)
 {
 	unsigned char *id, *date, *region;
 	unsigned char sum = 0;
@@ -137,7 +201,7 @@ static bool gb_normalize(unsigned char *b, size_t n)
 	if (!id || !date || !region || (size_t)(b + n - date) < 15 ||
 	    (size_t)(b + n - region) < 15 || date[14] || region[12] != 0x0b)
 		return false;
-	if (!gb_identity(id, b + n - id))
+	if (model == GB_UD && !gb_identity(id, b + n - id))
 		return false;
 	for (i = 6; i < 14; ++i)
 		if (!gb_digit(date[i]))
@@ -152,17 +216,18 @@ static bool gb_normalize(unsigned char *b, size_t n)
 		return false;
 	memset(region + 8, 0, 4);
 	memset(region + 13, 0, 2);
-	memset(date + 6, 0, 8);
+	if (model == GB_UD)
+		memset(date + 6, 0, 8);
 	b[9] = 0;
 	return true;
 }
 
-static bool gb_reviewed(unsigned char *copy, size_t len)
+static bool gb_reviewed(unsigned char *copy, size_t len, enum gb_model model)
 {
 	unsigned char digest[32];
 	size_t i;
 
-	if (!gb_normalize(copy, len))
+	if (model == GB_UNKNOWN || !gb_normalize(copy, len, model))
 		return false;
 #ifdef __KERNEL__
 	sha256(copy, len, digest);
@@ -170,6 +235,13 @@ static bool gb_reviewed(unsigned char *copy, size_t len)
 	if (!SHA256(copy, len, digest))
 		return false;
 #endif
+	if (model != GB_UD) {
+		for (i = 0; i < ARRAY_SIZE(gb_experimental); ++i)
+			if (gb_experimental[i].model == model &&
+			    !memcmp(digest, gb_experimental[i].digest, sizeof(digest)))
+				return true;
+		return false;
+	}
 	for (i = 0; i < ARRAY_SIZE(gb_layouts); ++i)
 		if (!memcmp(digest, gb_layouts[i], sizeof(digest)))
 			return true;
