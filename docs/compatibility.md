@@ -27,6 +27,18 @@ A matching table allows the module to continue checking ACPI objects. It does no
 
 After the table check, the module verifies the required method and field types under the GSA1 device. SIO4 reads the counters. SIO7 and SIO5 supply the first two temperatures. The remaining temperatures, PWM settings and mode bits come from indexed ACPI fields. The sixth counter is excluded. Its high byte is handled differently and the board mapping exposes five channels.
 
+## Checking fan readings
+
+An [it87 contributor](https://github.com/frankcrawford/it87/issues/159#issuecomment-7795978201) identified these methods as part of an older Gigabyte WMI interface and [reported unreliable implementations on some boards](https://github.com/frankcrawford/it87/issues/159#issuecomment-7796490572). A board can expose the expected methods even when a channel has no working connection to its physical header.
+
+1. In the firmware monitor, identify a connected, spinning fan and note its header and approximate RPM.
+2. Compare that header with several readings in Linux under similar conditions. Fan speed can change between the firmware screen and Linux. A zero reading alone cannot distinguish a stopped fan from a missing signal.
+3. If a spinning fan consistently reads zero or the channel assignment is unclear, treat that channel as unverified. Repeat the check after a BIOS update.
+
+On the X570 UD with F41e, [hardware checks](verification.md#hardware) showed positive RPM only on CPU_FAN. The chipset fan was stationary during the checks, so the zero on PCH_FAN leaves its tachometer unverified.
+
+`gbx570fan` calls the ACPI methods directly. The six separate board temperatures in the X570 UD example come from `gigabyte_wmi`, which was loaded during testing. The reader does not require blacklisting that module or relaxing ACPI resource checks. Keep direct Super I/O drivers such as `it87` unloaded while using this reader.
+
 ## Firmware samples
 
 The [firmware inventory](firmware.csv) lists the offline result for the indicated board with the parameter off and on. It identifies the official archives, ZIP and image SHA-256 values, vendor checksums and raw table fingerprints. Sources were the manufacturer support pages for [X570 UD](https://www.gigabyte.com/us/Motherboard/X570-UD-rev-10/support), [AORUS ELITE](https://www.gigabyte.com/Motherboard/X570-AORUS-ELITE-rev-10/support), [AORUS ELITE WIFI](https://www.gigabyte.com/Motherboard/X570-AORUS-ELITE-WIFI-rev-1x/support) and [GAMING X](https://www.gigabyte.com/Motherboard/X570-GAMING-X-rev-10/support).

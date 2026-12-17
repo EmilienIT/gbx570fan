@@ -1,6 +1,6 @@
 # gbx570fan
 
-Read fan speeds on the **Gigabyte X570 UD** through ACPI. Three additional X570 boards are available for opt-in testing. This experimental Linux hwmon module is intended for systems where the firmware already reserves the IT8688E sensor ports. The BIOS retains control of fan curves.
+Read fan speeds on the **Gigabyte X570 UD** through ACPI. Three additional X570 boards are available for opt-in testing. This experimental Linux hwmon module is intended for systems where the firmware already reserves the IT8688E sensor ports. It leaves the board's fan control settings untouched.
 
 The driver reports five tachometers, five raw PWM registers, five modes and fifteen curve thresholds. It exposes read-only attributes and uses ACPI methods and locked fields. It contains no fan control commands, direct port access or voltage estimates.
 
@@ -13,7 +13,9 @@ The driver reports five tachometers, five raw PWM registers, five modes and fift
 | X570 AORUS ELITE WIFI | F40, F41d | Experimental with `allow_untested=1` |
 | X570 GAMING X | F40, F41d | Experimental with `allow_untested=1` |
 
-**Hardware tested on X570 UD with F41e only.** The other three boards have passed offline checks using six manufacturer images. The default configuration rejects all six. See [test results](docs/verification.md) for the distinction between offline checks and hardware observations.
+**Hardware testing covers the X570 UD with F41e only.** Of the five channels, CPU_FAN was the only one to report a speed above zero. The other three boards passed offline checks on six manufacturer images. The default configuration rejects all six. See [test results](docs/verification.md).
+
+**A matching firmware table cannot guarantee valid readings.** These ACPI methods come from a legacy Gigabyte monitoring interface and may be unreliable on other boards. [Check the readings against the firmware monitor](docs/compatibility.md#checking-fan-readings) before relying on them, especially after a BIOS update.
 
 Version 0.3 checks the board, the ACPI namespace and a fingerprint of a reviewed table layout. On the X570 UD it permits specific changes to version strings, build metadata and firmware relocation. Experimental boards require a fingerprint specific to that product and firmware image. An unfamiliar layout fails closed. A new BIOS may still need review. The [compatibility notes](docs/compatibility.md) explain the allowed changes.
 
